@@ -30,8 +30,9 @@ export class randomMuscle extends plugin {
     const conf = this.cmds.find((c) => c.cmd === msg) || { cmd: msg, name: msg }
     await e.reply('🎲 正在随机挑选' + (conf.name || '') + '视频...')
     let v
+    let data = null
     try {
-      const data = await Douyin.randomVideo(msg)
+      data = await Douyin.randomVideo(msg)
       v = data.video
     } catch (err) {
       return e.reply('❌ 获取视频列表失败：' + err.message)
