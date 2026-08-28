@@ -156,6 +156,31 @@ function cleanCollection (c) {
 // ---------- 业务（按合集独立缓存） ----------
 const caches = new Map()
 
+// 收藏夹列表缓存
+let colsCache = null
+let colsLoading = false
+
+async function getCollections (force) {
+  if (colsCache && !force) return colsCache
+  if (colsLoading) {
+    while (colsLoading) await new Promise((r) => setTimeout(r, 500))
+    return colsCache
+  }
+  colsLoading = true
+  try {
+    colsCache = await fetchCollections()
+    return colsCache
+  } finally { colsLoading = false }
+}
+
+function fetchCollections () {
+  return dyFetch('/aweme/v1/web/collects/list/', baseParams({ cursor: 0, count: 50 })).then((r) => {
+    let d; try { d = JSON.parse(r.text) } catch { throw new Error('抖音返回非 JSON: HTTP ' + r.status) }
+    if (d.status_code !== 0) throw new Error('抖音接口错误 status_code=' + d.status_code + ' ' + (d.status_msg || ''))
+    return (d.collects_list || []).map(cleanCollection)
+  })
+}
+
 function cacheOf (cid) {
   if (!caches.has(cid)) caches.set(cid, { list: null, loading: false })
   return caches.get(cid)
@@ -175,26 +200,34 @@ async function ensureAllVideos (cid) {
 
 async function refreshAllVideos () {
   const results = []
-  const ids = new Set(getCommands().filter((c) => c.collectionId).map((c) => String(c.collectionId)))
-  for (const id of ids) {
+  // 刷新收藏夹列表（个数）
+  try {
+    const cols = await getCollections(true)
+    results.push('收藏夹:' + cols.length + '个')
+  } catch (e) {
+    results.push('收藏夹:FAIL(' + e.message + ')')
+  }
+  // 刷新各命令对应合集（含按 name 自动查找的）
+  for (const c of getCommands()) {
     try {
-      const l = await ensureAllVideos(id)
-      results.push(id + ':' + (l ? l.length : 0))
+      let cid = c.collectionId
+      if (!cid) {
+        const cols = await getCollections()
+        const t = cols.find((x) => x.name === c.name)
+        if (!t) { results.push((c.name || c.cmd) + ':未找到'); continue }
+        cid = t.collects_id
+      }
+      const l = await ensureAllVideos(String(cid))
+      results.push((c.name || c.cmd) + ':' + (l ? l.length : 0))
     } catch (e) {
-      results.push(id + ':FAIL(' + e.message + ')')
+      results.push((c.name || c.cmd) + ':FAIL(' + e.message + ')')
     }
   }
   console.log('[random-muscle] 全量缓存已刷新: ' + results.join(' '))
   return results
 }
 
-function getCollections () {
-  return dyFetch('/aweme/v1/web/collects/list/', baseParams({ cursor: 0, count: 50 })).then((r) => {
-    let d; try { d = JSON.parse(r.text) } catch { throw new Error('抖音返回非 JSON: HTTP ' + r.status) }
-    if (d.status_code !== 0) throw new Error('抖音接口错误 status_code=' + d.status_code + ' ' + (d.status_msg || ''))
-    return (d.collects_list || []).map(cleanCollection)
-  })
-}
+
 
 function getCollectionVideos (collectsId, cursor, count) {
   return dyFetch('/aweme/v1/web/collects/video/list/', baseParams({ collects_id: String(collectsId), cursor: cursor || 0, count: count || cfg.pageSize })).then((r) => {
