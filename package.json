@@ -1,7 +1,7 @@
 {
-  "name": "random-muscle",
+  "name": "DYlove-Plugin",
   "version": "1.0.0",
-  "description": "随机分享肌肉男合集视频",
+  "description": "随机分享抖音收藏合集视频",
   "main": "index.js",
   "type": "module",
   "author": "MoAn"

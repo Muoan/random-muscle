@@ -1,4 +1,4 @@
-# 🎲random-muscle 插件说明
+# 🎲DYlove-Plugin 插件说明
 
 ****
 ## 😍插件介绍：
@@ -18,7 +18,7 @@
 
 **github：**
 
-`git clone --depth=1 https://github.com/Muoan/random-muscle.git ./plugins/random-muscle/`
+`git clone --depth=1 https://github.com/Muoan/DYlove-Plugin.git ./plugins/DYlove-Plugin/`
 
 **安装依赖（ffmpeg / ffprobe）：**
 
@@ -30,7 +30,7 @@ apt install -y ffmpeg
 **复制配置模板并填写：**
 
 ```bash
-cd plugins/random-muscle
+cd plugins/DYlove-Plugin
 cp config/default.example.js config/default.js
 # 编辑 config/default.js：填 cookie、webid、verifyFp 等（获取方法见下文）
 ```
@@ -110,7 +110,7 @@ export default {
 签名（x-secsdk-web-signature）依赖浏览器会话密钥，文件在 `lib/reverse/websign_env.json`，**与导出 Cookie 的浏览器会话绑定**，不随仓库分发（已 gitignore）。首次安装或重新登录抖音后需自行导出：
 
 ```bash
-cd plugins/random-muscle/tools
+cd plugins/DYlove-Plugin/tools
 python3 dump_env.py --cookie /路径/抖音cookie.txt
 ```
 
