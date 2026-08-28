@@ -1,27 +1,25 @@
-// 抖音合集核心逻辑（插件内嵌版）
+// 抖音合集核心逻辑
 // 签名：a_bogus + secsdk 三件套
 import fs from 'node:fs'
 import path from 'node:path'
 import https from 'node:https'
 import { execFile } from 'node:child_process'
-import { URL } from 'node:url'
-import { fileURLToPath } from 'node:url'
+import { URL, fileURLToPath } from 'node:url'
+import cfg from '../config/default.js'
 
-const ROOT = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.dirname(fileURLToPath(import.meta.url)) + '/..'
 const LIB = path.join(ROOT, 'lib', 'runtime')
 const ENV_JSON = path.join(ROOT, 'lib', 'reverse', 'websign_env.json')
-const CFG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'))
 
 // ---------- 命令配置 ----------
 export function getCommands () {
-  return CFG.commands || []
+  return cfg.commands || []
 }
 
 async function resolveCid (cmd) {
   const list = getCommands()
   const hit = list.find((c) => c.cmd === cmd || c.name === cmd)
   if (hit && hit.collectionId) return { cid: String(hit.collectionId), cmd: hit }
-  // 按名字自动查找
   const name = (hit && hit.name) || cmd
   const cols = await getCollections()
   const t = cols.find((c) => c.name === name)
@@ -48,30 +46,29 @@ const getWebSign = (url) => runNode('sign_websign.js', { url })
 let cookieCache = { text: '', mtime: 0 }
 function getCookie () {
   try {
-    // 优先直接用配置里的 cookie 字符串
-    if (CFG.cookie) {
-      const text = String(CFG.cookie).trim()
+    if (cfg.cookie) {
+      const text = String(cfg.cookie).trim()
       if (text !== cookieCache.text) {
         cookieCache = { text, mtime: 0 }
-        try {
-          const env = JSON.parse(fs.readFileSync(ENV_JSON, 'utf8'))
-          if (env.cookie !== text) { env.cookie = text; fs.writeFileSync(ENV_JSON, JSON.stringify(env, null, 1)) }
-        } catch {}
+        syncEnv(text)
       }
       return cookieCache.text
     }
-    // 否则读 cookie 文件
-    const st = fs.statSync(CFG.cookieFile)
+    const st = fs.statSync(cfg.cookieFile)
     if (st.mtimeMs !== cookieCache.mtime) {
-      const text = fs.readFileSync(CFG.cookieFile, 'utf8').trim()
+      const text = fs.readFileSync(cfg.cookieFile, 'utf8').trim()
       cookieCache = { text, mtime: st.mtimeMs }
-      try {
-        const env = JSON.parse(fs.readFileSync(ENV_JSON, 'utf8'))
-        if (env.cookie !== text) { env.cookie = text; fs.writeFileSync(ENV_JSON, JSON.stringify(env, null, 1)) }
-      } catch {}
+      syncEnv(text)
     }
   } catch {}
   return cookieCache.text
+}
+
+function syncEnv (text) {
+  try {
+    const env = JSON.parse(fs.readFileSync(ENV_JSON, 'utf8'))
+    if (env.cookie !== text) { env.cookie = text; fs.writeFileSync(ENV_JSON, JSON.stringify(env, null, 1)) }
+  } catch {}
 }
 
 function baseParams (extra) {
@@ -86,7 +83,7 @@ function baseParams (extra) {
     browser_online: 'true', engine_name: 'Blink', engine_version: '126.0.0.0',
     os_name: 'Windows', os_version: '10', device_memory: 8, platform: 'PC',
     downlink: 10, effective_type: '4g', round_trip_time: 50,
-    webid: CFG.webid
+    webid: cfg.webid
   }
   return Object.assign(p, extra || {})
 }
@@ -109,7 +106,7 @@ function dyFetch (apiPath, params) {
       const req = https.request({
         hostname: u.hostname, port: 443, path: u.pathname + u.search, method: 'GET',
         headers: {
-          'User-Agent': CFG.ua, Referer: CFG.referer,
+          'User-Agent': cfg.ua, Referer: cfg.referer,
           Accept: 'application/json, text/plain, */*',
           'Accept-Language': 'zh-CN,zh;q=0.9',
           Cookie: getCookie()
@@ -157,7 +154,7 @@ function cleanCollection (c) {
 }
 
 // ---------- 业务（按合集独立缓存） ----------
-const caches = new Map() // cid -> { list, loading }
+const caches = new Map()
 
 function cacheOf (cid) {
   if (!caches.has(cid)) caches.set(cid, { list: null, loading: false })
@@ -178,8 +175,7 @@ async function ensureAllVideos (cid) {
 
 async function refreshAllVideos () {
   const results = []
-  const list = getCommands()
-  const ids = new Set(list.filter((c) => c.collectionId).map((c) => String(c.collectionId)))
+  const ids = new Set(getCommands().filter((c) => c.collectionId).map((c) => String(c.collectionId)))
   for (const id of ids) {
     try {
       const l = await ensureAllVideos(id)
@@ -201,7 +197,7 @@ function getCollections () {
 }
 
 function getCollectionVideos (collectsId, cursor, count) {
-  return dyFetch('/aweme/v1/web/collects/video/list/', baseParams({ collects_id: String(collectsId), cursor: cursor || 0, count: count || CFG.pageSize })).then((r) => {
+  return dyFetch('/aweme/v1/web/collects/video/list/', baseParams({ collects_id: String(collectsId), cursor: cursor || 0, count: count || cfg.pageSize })).then((r) => {
     let d; try { d = JSON.parse(r.text) } catch { throw new Error('抖音返回非 JSON: HTTP ' + r.status) }
     if (d.status_code !== 0) throw new Error('抖音接口错误 status_code=' + d.status_code + ' ' + (d.status_msg || ''))
     return {
@@ -236,7 +232,7 @@ export async function randomVideo (cmd) {
   if (!list || !list.length) throw new Error('全量缓存为空，请稍后再试')
   return {
     collects_id: cid,
-    command: conf && conf.name ? conf.name : cmd,
+    command: (conf && conf.name) || cmd,
     cache_total: list.length,
     video: list[Math.floor(Math.random() * list.length)]
   }
@@ -250,6 +246,6 @@ export async function allVideos (cmd) {
 
 // 加载时后台预热 + 定时刷新
 setTimeout(refreshAllVideos, 3000).unref()
-setInterval(refreshAllVideos, CFG.refreshMs).unref()
+setInterval(refreshAllVideos, cfg.refreshMs).unref()
 
 export { refreshAllVideos }

@@ -24,8 +24,8 @@ Yunzai v3 插件：发送 `#随机肌肉男`，从抖音收藏合集「肌肉男
 
    ```bash
    cd random-muscle
-   cp config.example.json config.json
-   # 编辑 config.json：填 cookie、webid、verifyFp 等
+   cp config/default.example.js config/default.js
+   # 编辑 config/default.js：填 cookie、webid、verifyFp 等
    ```
 
 3. 安装系统依赖（ffmpeg / ffprobe）：
@@ -39,7 +39,7 @@ Yunzai v3 插件：发送 `#随机肌肉男`，从抖音收藏合集「肌肉男
 
 ## 配置文件
 
-插件根目录的 `config.json`（**仓库只提供 `config.example.json` 模板，你的真实配置不会上传**；复制模板改名为 `config.json` 再填）：
+插件根目录 `config/default.js`（**仓库只提供 `config/default.example.js` 模板，你的真实配置不会上传**；复制模板改名为 `default.js` 再填，该文件已被 gitignore）：
 
 ```json
 {
@@ -147,15 +147,20 @@ Yunzai v3 插件：发送 `#随机肌肉男`，从抖音收藏合集「肌肉男
 
 ```text
 random-muscle/
-├── index.js          # 插件入口（命令 / 下载 / 转码 / 发送）
-├── core.js           # 抖音 API 核心（签名 / 拉取 / 缓存 / 随机）
-├── config.example.json  # 配置模板（复制为 config.json 后填写）
-├── config.json       # 你的真实配置（gitignore，不会上传）
+├── index.js               # 插件入口（自动加载 apps/ 下所有命令）
+├── apps/
+│   └── random.js          # 命令类（标准 plugin.js 基类，动态生成命令规则）
+├── components/
+│   ├── index.js           # 组件统一导出
+│   └── douyin.js          # 抖音 API 核心（签名 / 拉取 / 缓存 / 随机）
+├── config/
+│   ├── default.example.js # 配置模板（复制为 default.js 后填写）
+│   └── default.js         # 你的真实配置（gitignore，不会上传）
 ├── tools/
-│   └── dump_env.py   # 会话密钥导出脚本（Playwright）
+│   └── dump_env.py        # 会话密钥导出脚本（Playwright）
 └── lib/
-    ├── runtime/      # 签名运行库（bdms + secsdk，CommonJS）
-    └── reverse/      # websign_env.json（浏览器会话密钥，gitignore）
+    ├── runtime/           # 签名运行库（bdms + secsdk，CommonJS）
+    └── reverse/           # websign_env.json（浏览器会话密钥，gitignore）
 ```
 
 ## 常见问题

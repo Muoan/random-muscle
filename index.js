@@ -1,82 +1,47 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import * as dy from './core.js'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const execFileP = promisify(execFile)
-const TMP = '/tmp/random-muscle'
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const name = path.basename(__dirname)
+const start = Date.now()
+let success = 0
+let failed = 0
 
-export class randomMuscle extends plugin {
-  constructor () {
-    const cmds = dy.getCommands()
-    const names = cmds.map((c) => c.cmd).join('|')
-    super({
-      name: '随机合集',
-      dsc: '随机分享抖音收藏合集视频',
-      event: 'message',
-      priority: 100,
-      rule: [
-        { reg: new RegExp('^#?(' + names + ')$'), fnc: 'randomVideo' }
-      ]
-    })
-    this.cmds = cmds
+const apps = {}
+
+try {
+  const files = []
+  function walk (dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(p)
+      else if (entry.name.endsWith('.js')) files.push(p)
+    }
   }
+  walk(path.join(__dirname, 'apps'))
 
-  async randomVideo () {
-    const msg = String(this.e.msg || '').replace(/^#/, '').trim()
-    const conf = this.cmds.find((c) => c.cmd === msg) || { cmd: msg, name: msg }
-    await this.reply('🎲 正在随机挑选' + (conf.name || '') + '视频...')
-    let v
+  await Promise.all(files.map(async (file) => {
     try {
-      const data = await dy.randomVideo(msg)
-      v = data.video
+      const mod = await import(pathToFileURL(file).href)
+      const key = path.basename(file, '.js')
+      apps[key] = mod.default || mod[Object.keys(mod)[0]]
+      success++
     } catch (err) {
-      return this.reply('❌ 获取视频列表失败：' + err.message)
+      logger.error(`[${name}] 载入 ${path.basename(file)} 错误：`, err)
+      failed++
     }
-    if (!v || !v.video_url) return this.reply('❌ 暂时没有可用视频，请稍后再试')
-    try {
-      const file = await this.downloadVideo(v)
-      const stat = v.statistics || {}
-      const text = `🎬 ${v.desc || '无标题'}\n👤 ${(v.author && v.author.nickname) || ''}  ❤️ ${stat.digg_count || 0}`
-      await this.reply([{ type: 'video', file }, text])
-      setTimeout(() => { try { fs.rmSync(file, { force: true }) } catch {} }, 120000)
-    } catch (err) {
-      logger.error('随机合集', err)
-      return this.reply(`❌ 视频下载失败：${err.message}\n🔗 ${v.share_url || ''}`)
-    }
-  }
-
-  async downloadVideo (v) {
-    fs.mkdirSync(TMP, { recursive: true })
-    const file = path.join(TMP, v.aweme_id + '.mp4')
-    let buf = null
-    for (let i = 0; i < 2 && !buf; i++) {
-      try {
-        const res = await fetch(v.video_url, { headers: { 'User-Agent': UA, Referer: 'https://www.douyin.com/' }, signal: AbortSignal.timeout(60000) })
-        if (!res.ok) throw new Error('下载失败 HTTP ' + res.status)
-        buf = Buffer.from(await res.arrayBuffer())
-      } catch (err) {
-        if (i === 1) throw err
-      }
-    }
-    if (buf.length > 80 * 1024 * 1024) throw new Error('视频超过 80MB')
-    fs.writeFileSync(file, buf)
-    await this.hevc2h264(file)
-    return file
-  }
-
-  // 转码 hevc
-  async hevc2h264 (file) {
-    let codec = ''
-    try {
-      const { stdout } = await execFileP('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', file])
-      codec = String(stdout).trim()
-    } catch {}
-    if (codec !== 'hevc') return
-    const tmp = file + '.h264.mp4'
-    await execFileP('ffmpeg', ['-y', '-i', file, '-c:v', 'libx264', '-preset', 'fast', '-crf', '28', '-c:a', 'aac', '-movflags', '+faststart', tmp], { timeout: 240000 })
-    fs.renameSync(tmp, file)
-  }
+  }))
+} catch (err) {
+  logger.error(`[${name}] 载入插件时发生错误`, err)
 }
+
+const line = '-'.repeat(30)
+logger.info(line)
+logger.info(`${name} 加载完成`)
+logger.info(`成功: ${success} 个`)
+logger.info(failed > 0 ? `失败: ${failed}` : '没有失败')
+logger.info(`✅ 总耗时: ${Date.now() - start} ms`)
+logger.info(line)
+
+export { apps }
