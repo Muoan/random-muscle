@@ -20,18 +20,26 @@ Yunzai v3 插件：发送 `#随机肌肉男`，从抖音收藏合集「肌肉男
    git clone https://github.com/Muoan/random-muscle.git
    ```
 
-2. 安装系统依赖（ffmpeg / ffprobe）：
+2. 复制配置模板并填写（各值获取方法见下文）：
+
+   ```bash
+   cd random-muscle
+   cp config.example.json config.json
+   # 编辑 config.json：填 cookie、webid、verifyFp 等
+   ```
+
+3. 安装系统依赖（ffmpeg / ffprobe）：
 
    ```bash
    # Debian/Ubuntu
    apt install -y ffmpeg
    ```
 
-3. 重启 Yunzai，插件自动加载（加载后约 1 分钟完成首次预热）。
+4. 重启 Yunzai，插件自动加载（加载后约 1 分钟完成首次预热）。
 
 ## 配置文件
 
-插件根目录的 `config.json`：
+插件根目录的 `config.json`（**仓库只提供 `config.example.json` 模板，你的真实配置不会上传**；复制模板改名为 `config.json` 再填）：
 
 ```json
 {
@@ -87,6 +95,26 @@ Yunzai v3 插件：发送 `#随机肌肉男`，从抖音收藏合集「肌肉男
   - 或直接在配置里写 `"cookie": "cookie=xxx; ttwid=xxx; ..."`（换 cookie 需改配置并重启）。
   - 获取方式：浏览器登录抖音 → F12 开发者工具 → Network 里任意请求 → 复制 `Cookie` 请求头。
 
+### 各值怎么获取
+
+所有值都能从浏览器 F12 开发者工具里拿到，不用装任何东西：
+
+1. **登录抖音**（用 Chrome/Edge），按 `F12` 打开开发者工具，切到 **Network（网络）** 标签；
+2. 随便点一个请求（筛选 `douyin.com`，建议点带 `collects` 字样的接口），看 **Headers（请求头）**：
+
+| 配置项 | 在哪里找 |
+| --- | --- |
+| `cookie` / cookie 文件内容 | 请求头里的 `Cookie:` 一整行（很长，全选复制） |
+| `webid` | 请求 URL 问号后面的参数 `webid=...` |
+| `verifyFp` | 请求 URL 参数 `verifyFp=...` |
+| `ua` | 请求头 `User-Agent:` 一整行 |
+| `commands[].collectionId` | 网络请求（如 `collects/video/list`）响应 JSON 里的 `collects_id_str`；或地址栏 `douyin.com/collects/<这串数字>` |
+| `commands[].name` | 你的收藏夹名字（抖音里收藏夹叫啥就填啥，collectionId 留空时按名字自动找） |
+
+3. 把拿到的值填进 `config.example.json` 复制出的 `config.json`，重启 Yunzai。
+
+> 提示：`webid` / `verifyFp` 换浏览器或重新登录后一般会变，cookie 过期重登后建议一起重新拿一遍。
+
 ### 会话密钥（重要）
 
 抖音签名（x-secsdk-web-signature）依赖浏览器会话密钥，文件位于 `lib/reverse/websign_env.json`，**与导出 Cookie 的浏览器会话绑定**。
@@ -121,7 +149,8 @@ Yunzai v3 插件：发送 `#随机肌肉男`，从抖音收藏合集「肌肉男
 random-muscle/
 ├── index.js          # 插件入口（命令 / 下载 / 转码 / 发送）
 ├── core.js           # 抖音 API 核心（签名 / 拉取 / 缓存 / 随机）
-├── config.json       # 配置
+├── config.example.json  # 配置模板（复制为 config.json 后填写）
+├── config.json       # 你的真实配置（gitignore，不会上传）
 ├── tools/
 │   └── dump_env.py   # 会话密钥导出脚本（Playwright）
 └── lib/
