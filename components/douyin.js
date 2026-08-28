@@ -223,7 +223,7 @@ async function refreshAllVideos () {
       results.push((c.name || c.cmd) + ':FAIL(' + e.message + ')')
     }
   }
-  console.log('[random-muscle] 全量缓存已刷新: ' + results.join(' '))
+  console.log('[DYlove-Plugin] 全量缓存已刷新: ' + results.join(' '))
   return results
 }
 
