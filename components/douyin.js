@@ -134,6 +134,7 @@ function cleanVideo (v) {
     desc: v.desc || '',
     create_time: v.create_time || 0,
     duration: v.duration || 0,
+    is_image: !!((v.images || []).length),
     author: { nickname: author.nickname || '', unique_id: author.unique_id || '', avatar: ((author.avatar_larger || {}).url_list || [''])[0] },
     cover: (cover.url_list || [''])[0],
     video_url: play[0] || '',
@@ -235,7 +236,7 @@ function getCollectionVideos (collectsId, cursor, count) {
     let d; try { d = JSON.parse(r.text) } catch { throw new Error('抖音返回非 JSON: HTTP ' + r.status) }
     if (d.status_code !== 0) throw new Error('抖音接口错误 status_code=' + d.status_code + ' ' + (d.status_msg || ''))
     return {
-      list: (d.aweme_list || []).map(cleanVideo),
+      list: (d.aweme_list || []).map(cleanVideo).filter((x) => x && x.video_url && !x.is_image),
       cursor: d.cursor || 0,
       has_more: !!d.has_more
     }
