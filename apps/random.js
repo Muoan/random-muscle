@@ -38,7 +38,7 @@ export class randomMuscle extends plugin {
     }
     if (!v || !v.video_url) return e.reply('❌ 暂时没有可用视频，请稍后再试')
     try {
-      const file = await this.downloadVideo(v)
+      const file = await this.downloadVideo(data.collects_id, v)
       const stat = v.statistics || {}
       const text = `🎬 ${v.desc || '无标题'}\n👤 ${(v.author && v.author.nickname) || ''}  ❤️ ${stat.digg_count || 0}`
       await e.reply([{ type: 'video', file }, text])
@@ -49,23 +49,57 @@ export class randomMuscle extends plugin {
     }
   }
 
-  async downloadVideo (v) {
+  async downloadVideo (cid, v) {
     fs.mkdirSync(TMP, { recursive: true })
     const file = path.join(TMP, v.aweme_id + '.mp4')
-    let buf = null
-    for (let i = 0; i < 2 && !buf; i++) {
-      try {
-        const res = await fetch(v.video_url, { headers: { 'User-Agent': UA, Referer: 'https://www.douyin.com/' }, signal: AbortSignal.timeout(60000) })
-        if (!res.ok) throw new Error('下载失败 HTTP ' + res.status)
-        buf = Buffer.from(await res.arrayBuffer())
-      } catch (err) {
-        if (i === 1) throw err
-      }
-    }
+    const buf = await this.fetchVideo(cid, v)
+    if (!buf) throw new Error('下载失败 HTTP 403')
     if (buf.length > 80 * 1024 * 1024) throw new Error('视频超过 80MB')
     fs.writeFileSync(file, buf)
     await this.hevc2h264(file)
     return file
+  }
+
+  // 多源下载
+  async fetchVideo (cid, v) {
+    const urls = (v.video_urls && v.video_urls.length) ? v.video_urls : [v.video_url]
+    for (const url of urls) {
+      const buf = await this.tryFetch(url)
+      if (buf) return buf
+    }
+    return this.fetchFresh(cid, v)
+  }
+
+  // 刷新重试
+  async fetchFresh (cid, v) {
+    try {
+      const list = await Douyin.refreshCollection(cid)
+      const hit = (list || []).find((x) => x.aweme_id === v.aweme_id)
+      const urls = (hit && hit.video_urls) || []
+      for (const url of urls) {
+        const buf = await this.tryFetch(url)
+        if (buf) return buf
+      }
+    } catch {}
+    return null
+  }
+
+  // 单次下载
+  async tryFetch (url) {
+    try {
+      const res = await fetch(url, { headers: this.dlHeaders(), signal: AbortSignal.timeout(60000) })
+      if (!res.ok) return null
+      const buf = Buffer.from(await res.arrayBuffer())
+      return buf.length >= 1024 ? buf : null
+    } catch { return null }
+  }
+
+  // 下载请求头
+  dlHeaders () {
+    const h = { 'User-Agent': UA, Referer: 'https://www.douyin.com/' }
+    const c = Douyin.getCookie()
+    if (c) h.Cookie = c
+    return h
   }
 
   // 转码 hevc

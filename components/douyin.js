@@ -44,7 +44,7 @@ const getWebSign = (url) => runNode('sign_websign.js', { url })
 
 // ---------- 请求 ----------
 let cookieCache = { text: '', mtime: 0 }
-function getCookie () {
+export function getCookie () {
   try {
     if (cfg.cookie) {
       const text = String(cfg.cookie).trim()
@@ -137,6 +137,7 @@ function cleanVideo (v) {
     author: { nickname: author.nickname || '', unique_id: author.unique_id || '', avatar: ((author.avatar_larger || {}).url_list || [''])[0] },
     cover: (cover.url_list || [''])[0],
     video_url: play[0] || '',
+    video_urls: play,
     statistics: { digg_count: stat.digg_count || 0, comment_count: stat.comment_count || 0, collect_count: stat.collect_count || 0, share_count: stat.share_count || 0 },
     share_url: 'https://www.douyin.com/video/' + String(v.aweme_id_str || v.aweme_id || '')
   }
@@ -275,6 +276,16 @@ export async function allVideos (cmd) {
   const { cid } = await resolveCid(cmd)
   const list = await ensureAllVideos(cid)
   return { collects_id: cid, total: list ? list.length : 0, list: list || [] }
+}
+
+// 强制刷新合集
+export async function refreshCollection (cid) {
+  const c = cacheOf(String(cid))
+  c.loading = true
+  try {
+    c.list = await getAllVideos(String(cid))
+    return c.list
+  } finally { c.loading = false }
 }
 
 // 加载时后台预热 + 定时刷新
