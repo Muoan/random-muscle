@@ -1,0 +1,8 @@
+{
+  "name": "random-muscle",
+  "version": "1.0.0",
+  "description": "随机分享肌肉男合集视频",
+  "main": "index.js",
+  "type": "module",
+  "author": "MoAn"
+}
