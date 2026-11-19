@@ -1,8 +1,21 @@
 {
   "name": "DYlove-Plugin",
-  "version": "1.0.0",
-  "description": "随机分享抖音收藏合集视频",
+  "version": "2.1.0",
+  "description": "随机分享抖音收藏夹的视频/图集（配置只填 cookie，命令自动生成）",
   "main": "index.js",
   "type": "module",
-  "author": "MoAn"
+  "author": "MoAn",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "yaml": "^2.4.0"
+  },
+  "keywords": [
+    "yunzai",
+    "trss",
+    "douyin",
+    "收藏夹"
+  ]
 }

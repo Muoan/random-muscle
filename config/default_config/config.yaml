@@ -1,0 +1,53 @@
+# ===================== DYlove-Plugin 配置 =====================
+# 只填 cookie 就能用：
+#   收藏夹「肌肉男」 → 自动就有命令 #随机肌肉男
+# 改完保存即生效（有文件监听），不用重启。
+
+# 抖音网页版 Cookie
+# 获取：浏览器登录 douyin.com → F12 → 网络(Network) → 随便点一个 douyin 请求
+#       → 复制请求头里 Cookie: 后面那一整行
+# 也可以留空，把 Cookie 存进 config/cookie.txt（换号只改那个文件）
+cookie: ''
+
+# ---------------------- 命令 ----------------------
+# 不填 = 按收藏夹名自动生成全部命令（推荐）
+# 需要改命令名 / 只开放部分收藏夹 / 指定作品类型时再填：
+# commands:
+#   - 随机肌肉男                    # 最简写法：字符串
+#   - cmd: 来点美女                 # 改命令名
+#     name: 美女                    # 对应的收藏夹名（或改用 collectionId）
+#     type: auto                    # auto=视频+图集  video=仅视频  image=仅图集
+#   - cmd: 随机壁纸
+#     collectionId: '7528613128372901690'
+commands: []
+
+# 自动生成命令时排除这些收藏夹（按收藏夹名）
+exclude: []
+#  - 学习
+
+# 默认作品类型：auto / video / image
+defaultType: auto
+
+# 只允许这些群使用，留空 = 所有群
+groups: []
+#  - 123456789
+
+# ------------------- 下载与发送 -------------------
+maxFileMB: 80          # 视频大小上限（MB），超过就换一条
+maxImages: 30          # 一条图集最多下载多少张
+imageBatch: 9          # 每批发送多少张图
+recentSkip: 15         # 最近 N 条内不重复随机
+transcode: true        # HEVC 自动转 H.264（QQ 才能播）
+sendLink: true         # 消息里附带原作品链接
+
+# ---------------------- 刷新 ----------------------
+refreshMs: 1800000     # 增量刷新间隔：30 分钟（新作品很快能抽到）
+fullRefreshMs: 7200000 # 全量校准间隔：2 小时（抖音视频直链约 3 小时过期，别调太大）
+
+# ---------------------- 高级 ----------------------
+autoCommands: true     # true=按收藏夹名自动生成命令
+autoExportEnv: true    # true=签名环境缺失/失效时自动用无头浏览器重建
+pageSize: 20           # 每页请求条数（抖音最大 20）
+maxPages: 400          # 单次全量最多翻多少页
+ua: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+referer: 'https://www.douyin.com/user/self?from_tab_name=main&showSubTab=favorite_folder&showTab=favorite_collection'
